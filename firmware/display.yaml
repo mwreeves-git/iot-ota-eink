@@ -1,0 +1,120 @@
+substitutions:
+  device_name: living-room
+  server_url: http://192.168.1.10:8090
+
+esphome:
+  name: ${device_name}
+  min_version: 2026.12.1
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: arduino
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+  on_connect:
+    - if:
+        condition:
+          lambda: 'return !id(request_started);'
+        then:
+          - lambda: 'id(request_started) = true;'
+          - script.execute: check_display
+
+globals:
+  - id: last_version
+    type: std::string
+    restore_value: yes
+    storage: rtc
+    max_restore_data_length: 64
+    initial_value: '""'
+  - id: pending_version
+    type: std::string
+    initial_value: '""'
+  - id: request_started
+    type: bool
+    initial_value: 'false'
+
+deep_sleep:
+  id: sleep_controller
+  run_duration: 90s
+  sleep_duration: 60s
+
+http_request:
+  timeout: 15s
+
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO9
+
+image:
+  - platform: online_image
+    id: dashboard_image
+    url: ${server_url}/v1/displays/${device_name}/images/placeholder.png
+    format: PNG
+    type: BINARY
+    update_interval: never
+    request_headers:
+      X-Display-Token: !secret display_token
+    on_download_finished:
+      - component.update: eink
+      - lambda: 'id(last_version) = id(pending_version);'
+      - deep_sleep.enter: sleep_controller
+    on_error:
+      - logger.log: "Image download failed; retaining the previous screen"
+      - deep_sleep.enter: sleep_controller
+
+display:
+  - platform: waveshare_epaper
+    id: eink
+    model: 7.50inv2
+    cs_pin: GPIO44
+    dc_pin: GPIO10
+    reset_pin: GPIO38
+    busy_pin:
+      number: GPIO4
+      inverted: true
+    update_interval: never
+    lambda: |-
+      it.image(0, 0, id(dashboard_image));
+
+script:
+  - id: check_display
+    then:
+      - http_request.get:
+          url: ${server_url}/v1/displays/${device_name}/version
+          request_headers:
+            X-Display-Token: !secret display_token
+          capture_response: true
+          on_response:
+            then:
+              - if:
+                  condition:
+                    lambda: |-
+                      return response->status_code == 200 && body.size() == 64 &&
+                        body.find_first_not_of("0123456789abcdef") == std::string::npos;
+                  then:
+                    - if:
+                        condition:
+                          lambda: 'return body != id(last_version);'
+                        then:
+                          - lambda: 'id(pending_version) = body;'
+                          - online_image.set_url:
+                              id: dashboard_image
+                              url: !lambda |-
+                                return std::string("${server_url}/v1/displays/${device_name}/images/") + id(pending_version) + ".png";
+                        else:
+                          - deep_sleep.enter: sleep_controller
+                  else:
+                    - logger.log:
+                        level: WARN
+                        format: "Version request failed or returned invalid data (HTTP %d)"
+                        args: ['response->status_code']
+                    - deep_sleep.enter: sleep_controller
+          on_error:
+            - logger.log: "Version request failed; retaining the previous screen"
+            - deep_sleep.enter: sleep_controller

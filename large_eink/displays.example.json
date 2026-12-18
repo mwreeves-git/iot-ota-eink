@@ -1,0 +1,19 @@
+{
+  "displays": {
+    "living-room": {
+      "token": "replace-with-a-long-random-secret",
+      "title": "House temperatures",
+      "layout": "temperatures",
+      "include": [],
+      "exclude": []
+    },
+    "bedroom": {
+      "token": "replace-with-a-different-long-random-secret",
+      "title": "Bedroom temperatures",
+      "layout": "temperatures",
+      "columns": 2,
+      "include": ["sensor.bedroom_temperature"],
+      "exclude": []
+    }
+  }
+}
