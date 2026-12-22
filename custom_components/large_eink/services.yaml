@@ -1,0 +1,91 @@
+set_display_content:
+  name: Set display content
+  description: Change one display's content and sleep duration helper.
+  fields:
+    config_entry_id:
+      name: Display
+      description: Home Assistant entry for the display to configure.
+      required: true
+      selector:
+        config_entry:
+          integration: large_eink
+    title:
+      name: Title
+      description: Dashboard title.
+      selector:
+        text:
+    include:
+      name: Include sensors
+      description: Sensors to show, in order. Omit to keep the current selection.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: temperature
+    all_temperature_sensors:
+      name: Show all temperature sensors
+      description: Clear the include list so all temperature sensors are selected.
+      selector:
+        boolean:
+    exclude:
+      name: Exclude sensors
+      description: Sensors to omit, even when included. Omit to keep the current selection.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: temperature
+    clear_exclusions:
+      name: Clear exclusions
+      description: Remove all excluded sensors.
+      selector:
+        boolean:
+    columns:
+      name: Columns
+      description: Set to 1 through 4.
+      selector:
+        number:
+          min: 1
+          max: 4
+          mode: slider
+    automatic_columns:
+      name: Use automatic columns
+      description: Remove a previously selected column count.
+      selector:
+        boolean:
+    sleep_minutes_entity:
+      name: Sleep duration helper
+      description: Number helper in minutes, from 1 to 1440. Read when the display wakes.
+      selector:
+        entity:
+          filter:
+            - domain: input_number
+    clear_sleep_helper:
+      name: Clear sleep duration helper
+      description: Remove the helper and use the 10-minute default.
+      selector:
+        boolean:
+
+queue_firmware:
+  name: Queue firmware update
+  description: Queue the staged OTA binary for one display.
+  fields:
+    config_entry_id:
+      name: Display
+      required: true
+      selector:
+        config_entry:
+          integration: large_eink
+
+cancel_firmware:
+  name: Cancel firmware update
+  description: Cancel the pending OTA update for one display.
+  fields:
+    config_entry_id:
+      name: Display
+      required: true
+      selector:
+        config_entry:
+          integration: large_eink

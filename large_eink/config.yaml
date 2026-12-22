@@ -9,7 +9,7 @@ init: true
 homeassistant_api: true
 map:
   - type: share
-    read_only: true
+    read_only: false
 ports:
   8090/tcp: 8090
 ports_description:

@@ -11,6 +11,7 @@
       "token": "replace-with-a-different-long-random-secret",
       "title": "Bedroom temperatures",
       "layout": "temperatures",
+      "sleep_minutes_entity": "input_number.bedroom_display_sleep_minutes",
       "columns": 2,
       "include": ["sensor.bedroom_temperature"],
       "exclude": []

@@ -5,6 +5,17 @@ substitutions:
 esphome:
   name: ${device_name}
   min_version: 2026.12.1
+  includes:
+    - ota_helpers.h
+  on_boot:
+    priority: -100
+    then:
+      - if:
+          condition:
+            not:
+              wifi.connected:
+          then:
+            - script.execute: wifi_timeout
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -18,12 +29,18 @@ wifi:
   password: !secret wifi_password
   reboot_timeout: 0s
   on_connect:
+    - script.stop: wifi_timeout
     - if:
         condition:
           lambda: 'return !id(request_started);'
         then:
           - lambda: 'id(request_started) = true;'
-          - script.execute: check_display
+          - script.execute: report_battery
+
+time:
+  - platform: sntp
+    id: network_time
+    timezone: UTC
 
 globals:
   - id: last_version
@@ -38,18 +55,68 @@ globals:
   - id: request_started
     type: bool
     initial_value: 'false'
+  - id: error_screen_active
+    type: bool
+    restore_value: yes
+    storage: rtc
+    initial_value: 'false'
+  - id: firmware_version
+    type: std::string
+    initial_value: '""'
+  - id: firmware_md5
+    type: std::string
+    initial_value: '""'
+  - id: firmware_size
+    type: uint32_t
+    initial_value: '0'
+  - id: firmware_match
+    type: int
+    initial_value: '-1'
 
 deep_sleep:
   id: sleep_controller
   run_duration: 90s
-  sleep_duration: 60s
+  sleep_duration: 10min
 
 http_request:
   timeout: 15s
+  verify_ssl: true
+  follow_redirects: false
+
+sha256:
+
+ota:
+  - platform: http_request
+    on_error:
+      - logger.log:
+          level: ERROR
+          format: "Firmware update failed (error %d); it remains pending"
+          args: ['x']
 
 spi:
   clk_pin: GPIO7
   mosi_pin: GPIO9
+
+output:
+  - platform: gpio
+    pin: GPIO6
+    id: battery_measurement_enable
+
+sensor:
+  - platform: adc
+    id: battery_voltage
+    pin: GPIO1
+    attenuation: 12db
+    samples: 30
+    update_interval: never
+    internal: true
+    filters:
+      - multiply: 2.0
+
+font:
+  - file: "gfonts://Inter@700"
+    id: error_font
+    size: 32
 
 image:
   - platform: online_image
@@ -59,14 +126,14 @@ image:
     type: BINARY
     update_interval: never
     request_headers:
-      X-Display-Token: !secret display_token
+      X-Display-Token: !secret api_encryption_key
     on_download_finished:
+      - lambda: 'id(error_screen_active) = false;'
       - component.update: eink
-      - lambda: 'id(last_version) = id(pending_version);'
-      - deep_sleep.enter: sleep_controller
+      - script.execute: acknowledge_image
     on_error:
-      - logger.log: "Image download failed; retaining the previous screen"
-      - deep_sleep.enter: sleep_controller
+      - logger.log: "Image download failed"
+      - script.execute: show_network_error
 
 display:
   - platform: waveshare_epaper
@@ -80,15 +147,196 @@ display:
       inverted: true
     update_interval: never
     lambda: |-
-      it.image(0, 0, id(dashboard_image));
+      if (id(error_screen_active)) {
+        it.print(24, 180, id(error_font), "Network error");
+        it.print(24, 230, id(error_font), "Dashboard has not refreshed");
+      } else {
+        it.image(0, 0, id(dashboard_image));
+      }
 
 script:
+  - id: report_battery
+    then:
+      - if:
+          condition:
+            lambda: 'return std::string("${server_url}").find("https://") == 0;'
+          then:
+            - wait_until:
+                condition:
+                  time.has_time:
+                timeout: 15s
+            - if:
+                condition:
+                  not:
+                    time.has_time:
+                then:
+                  - logger.log:
+                      level: WARN
+                      format: "Time has not synchronized; HTTPS certificate validation may fail"
+      - output.turn_on: battery_measurement_enable
+      - delay: 10ms
+      - component.update: battery_voltage
+      - output.turn_off: battery_measurement_enable
+      - if:
+          condition:
+            lambda: 'return std::isfinite(id(battery_voltage).state) && id(battery_voltage).state >= 0.0f && id(battery_voltage).state <= 6.0f;'
+          then:
+            - http_request.post:
+                url: ${server_url}/v1/displays/${device_name}/battery
+                request_headers:
+                  Content-Type: application/json
+                  X-Display-Token: !secret api_encryption_key
+                json: |-
+                  root["voltage"] = id(battery_voltage).state;
+                on_response:
+                  then:
+                    - if:
+                        condition:
+                          lambda: 'return response->status_code != 204;'
+                        then:
+                          - logger.log:
+                              level: WARN
+                              format: "Battery report failed (HTTP %d)"
+                              args: ['response->status_code']
+                    - script.execute: check_display
+                on_error:
+                  - logger.log: "Battery report failed"
+                  - script.execute: check_display
+          else:
+            - logger.log:
+                level: WARN
+                format: "Invalid battery voltage; skipping report"
+            - script.execute: check_display
+  - id: wifi_timeout
+    then:
+      - delay: 60s
+      - if:
+          condition:
+            not:
+              wifi.connected:
+          then:
+            - logger.log: "Wi-Fi connection timed out"
+            - script.execute: show_network_error
+  - id: show_network_error
+    then:
+      - lambda: 'id(last_version) = "";'
+      - if:
+          condition:
+            lambda: 'return !id(error_screen_active);'
+          then:
+            - lambda: 'id(error_screen_active) = true;'
+            - component.update: eink
+      - deep_sleep.enter: sleep_controller
+  - id: acknowledge_image
+    then:
+      - http_request.post:
+          url: ${server_url}/v1/displays/${device_name}/ack
+          request_headers:
+            Content-Type: application/json
+            X-Display-Token: !secret api_encryption_key
+          json: |-
+            root["version"] = id(pending_version);
+          on_response:
+            then:
+              - if:
+                  condition:
+                    lambda: 'return response->status_code == 200;'
+                  then:
+                    - lambda: 'id(last_version) = id(pending_version);'
+                    - logger.log: "Display image acknowledged by the add-on"
+                  else:
+                    - logger.log:
+                        level: WARN
+                        format: "Display image acknowledgement failed (HTTP %d)"
+                        args: ['response->status_code']
+              - deep_sleep.enter: sleep_controller
+          on_error:
+            - logger.log: "Display image acknowledgement request failed"
+            - deep_sleep.enter: sleep_controller
+  - id: refresh_image
+    then:
+      - if:
+          condition:
+            lambda: 'return id(pending_version) != id(last_version);'
+          then:
+            - online_image.set_url:
+                id: dashboard_image
+                url: !lambda |-
+                  return std::string("${server_url}/v1/displays/${device_name}/images/") + id(pending_version) + ".png";
+          else:
+            - script.execute: acknowledge_image
+  - id: update_firmware
+    then:
+      - delay: 1ms
+      - if:
+          condition:
+            lambda: 'return std::string("${server_url}").find("https://") == 0;'
+          then:
+            - lambda: |-
+                id(firmware_match) = running_firmware_matches(id(firmware_size), id(firmware_version));
+            - if:
+                condition:
+                  lambda: 'return id(firmware_match) == 1;'
+                then:
+                  - http_request.post:
+                      url: ${server_url}/v1/displays/${device_name}/firmware/ack
+                      request_headers:
+                        Content-Type: application/json
+                        X-Display-Token: !secret api_encryption_key
+                      json: |-
+                        root["version"] = id(firmware_version);
+                      on_response:
+                        then:
+                          - if:
+                              condition:
+                                lambda: 'return response->status_code == 200;'
+                              then:
+                                - logger.log: "Running firmware update confirmed"
+                              else:
+                                - logger.log:
+                                    level: WARN
+                                    format: "Firmware confirmation failed (HTTP %d)"
+                                    args: ['response->status_code']
+                          - script.execute: refresh_image
+                      on_error:
+                        - logger.log: "Firmware confirmation request failed"
+                        - script.execute: refresh_image
+                else:
+                  - if:
+                      condition:
+                        lambda: 'return id(firmware_match) == 0;'
+                      then:
+                        - logger.log: "Downloading pending firmware"
+                        - deep_sleep.prevent: sleep_controller
+                        - ota.http_request.flash:
+                            url: !lambda |-
+                              return std::string("${server_url}/v1/displays/${device_name}/firmware/") + id(firmware_version) + ".bin";
+                            md5: !lambda 'return id(firmware_md5);'
+                            username: ${device_name}
+                            password: !secret api_encryption_key
+                        - deep_sleep.allow: sleep_controller
+                        - deep_sleep.enter: sleep_controller
+                      else:
+                        - logger.log:
+                            level: ERROR
+                            format: "Could not verify running firmware; update remains pending"
+                        - script.execute: refresh_image
+          else:
+            - logger.log:
+                level: ERROR
+                format: "Firmware updates require HTTPS; update remains pending"
+            - script.execute: refresh_image
   - id: check_display
     then:
       - http_request.get:
           url: ${server_url}/v1/displays/${device_name}/version
           request_headers:
-            X-Display-Token: !secret display_token
+            X-Display-Token: !secret api_encryption_key
+          collect_headers:
+            - X-Sleep-Duration-Ms
+            - X-Firmware-Version
+            - X-Firmware-Md5
+            - X-Firmware-Size
           capture_response: true
           on_response:
             then:
@@ -98,23 +346,57 @@ script:
                       return response->status_code == 200 && body.size() == 64 &&
                         body.find_first_not_of("0123456789abcdef") == std::string::npos;
                   then:
+                    - lambda: |-
+                        const std::string duration = response->get_response_header("X-Sleep-Duration-Ms");
+                        if (duration.empty() || duration.size() > 8 ||
+                            duration.find_first_not_of("0123456789") != std::string::npos) {
+                          ESP_LOGW("sleep", "Missing or invalid sleep duration; using 10 minutes");
+                        } else {
+                          uint32_t milliseconds = 0;
+                          for (char digit : duration) {
+                            milliseconds = milliseconds * 10U + (digit - '0');
+                          }
+                          if (milliseconds >= 60000U && milliseconds <= 86400000U) {
+                            id(sleep_controller).set_sleep_duration(milliseconds);
+                            ESP_LOGI("sleep", "Sleep duration: %u ms", milliseconds);
+                          } else {
+                            ESP_LOGW("sleep", "Sleep duration out of range; using 10 minutes");
+                          }
+                        }
+                        id(pending_version) = body;
+                        const std::string version = response->get_response_header("X-Firmware-Version");
+                        const std::string md5 = response->get_response_header("X-Firmware-Md5");
+                        const std::string size = response->get_response_header("X-Firmware-Size");
+                        if (!version.empty() || !md5.empty() || !size.empty()) {
+                          if (version.size() != 64 || version.find_first_not_of("0123456789abcdef") != std::string::npos ||
+                              md5.size() != 32 || md5.find_first_not_of("0123456789abcdef") != std::string::npos ||
+                              size.empty() || size.size() > 7 || size.find_first_not_of("0123456789") != std::string::npos) {
+                            ESP_LOGE("ota", "Invalid pending firmware metadata");
+                          } else {
+                            uint32_t bytes = 0;
+                            for (char digit : size) bytes = bytes * 10U + (digit - '0');
+                            if (bytes < 32U || bytes > 1835008U) {
+                              ESP_LOGE("ota", "Pending firmware size is out of range");
+                            } else {
+                              id(firmware_version) = version;
+                              id(firmware_md5) = md5;
+                              id(firmware_size) = bytes;
+                            }
+                          }
+                        }
                     - if:
                         condition:
-                          lambda: 'return body != id(last_version);'
+                          lambda: 'return !id(firmware_version).empty();'
                         then:
-                          - lambda: 'id(pending_version) = body;'
-                          - online_image.set_url:
-                              id: dashboard_image
-                              url: !lambda |-
-                                return std::string("${server_url}/v1/displays/${device_name}/images/") + id(pending_version) + ".png";
+                          - script.execute: update_firmware
                         else:
-                          - deep_sleep.enter: sleep_controller
+                          - script.execute: refresh_image
                   else:
                     - logger.log:
                         level: WARN
                         format: "Version request failed or returned invalid data (HTTP %d)"
                         args: ['response->status_code']
-                    - deep_sleep.enter: sleep_controller
+                    - script.execute: show_network_error
           on_error:
-            - logger.log: "Version request failed; retaining the previous screen"
-            - deep_sleep.enter: sleep_controller
+            - logger.log: "Version request failed"
+            - script.execute: show_network_error

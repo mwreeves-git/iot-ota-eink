@@ -1,6 +1,7 @@
 'use strict';
 
 const sharp = require('sharp');
+const { makeWidgetsSvg } = require('./widgets');
 
 const WIDTH = 800;
 const HEIGHT = 480;
@@ -59,7 +60,8 @@ function makeSvg(states, config) {
 }
 
 async function render(states, config) {
-  return sharp(Buffer.from(makeSvg(states, config))).greyscale().threshold(160).png().toBuffer();
+  const svg = config.layout === 'widgets' ? makeWidgetsSvg(states, config) : makeSvg(states, config);
+  return sharp(Buffer.from(svg)).greyscale().threshold(160).png().toBuffer();
 }
 
 module.exports = { makeSvg, render, selectTemperatures };

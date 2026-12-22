@@ -1,0 +1,25 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an e-paper display",
+        "description": "Set up one display. Add another integration entry for each additional board.",
+        "data": {
+          "server_url": "Large E-Ink add-on URL",
+          "display_id": "Display ID",
+          "token": "Display token"
+        }
+      }
+    },
+    "error": {
+      "invalid_server_url": "Enter a valid HTTP or HTTPS add-on URL.",
+      "invalid_display_id": "Use lowercase letters, digits, or hyphens; maximum 31 characters.",
+      "invalid_token": "The display token must contain at least 24 characters.",
+      "cannot_connect": "Could not connect or authenticate. Check the URL, display ID, token, and add-on status.",
+      "invalid_response": "The add-on returned an unexpected response."
+    },
+    "abort": {
+      "already_configured": "This display is already configured."
+    }
+  }
+}
