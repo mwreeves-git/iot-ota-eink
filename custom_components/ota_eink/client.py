@@ -1,4 +1,4 @@
-"""HTTP client for the Large E-Ink add-on."""
+"""HTTP client for the OTA E-Ink add-on."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class DisplayClient:
                 return result
         except (aiohttp.ClientError, TimeoutError) as err:
             raise DisplayApiError(
-                f"Could not reach the Large E-Ink add-on: {err}"
+                f"Could not reach the OTA E-Ink add-on: {err}"
             ) from err
 
     async def get_status(self) -> dict:

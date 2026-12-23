@@ -1,6 +1,6 @@
-name: Large E-Ink Displays
+name: OTA E-Ink Displays
 version: "0.1.0"
-slug: large_eink
+slug: ota_eink
 description: Render per-device Home Assistant dashboards for e-paper displays
 arch:
   - aarch64

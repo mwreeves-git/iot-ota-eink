@@ -15,6 +15,14 @@
       "columns": 2,
       "include": ["sensor.bedroom_temperature"],
       "exclude": []
+    },
+    "lilygo": {
+      "token": "replace-with-another-long-random-secret",
+      "title": "Temperatures",
+      "model": "lilygo-t5-213-b74",
+      "layout": "temperatures",
+      "include": [],
+      "exclude": []
     }
   }
 }

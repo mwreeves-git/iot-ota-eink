@@ -39,7 +39,7 @@ class BatteryVoltageSensor(CoordinatorEntity[DisplayCoordinator], SensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.unique_id)},
             name=entry.title,
-            manufacturer="Large E-Ink Displays",
+            manufacturer="OTA E-Ink Displays",
             model="ESPHome e-paper display",
         )
 

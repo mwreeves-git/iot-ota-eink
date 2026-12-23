@@ -1,4 +1,4 @@
-"""Home Assistant integration for Large E-Ink Displays."""
+"""Home Assistant integration for OTA E-Ink Displays."""
 
 from __future__ import annotations
 

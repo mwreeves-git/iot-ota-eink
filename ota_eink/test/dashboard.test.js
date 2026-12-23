@@ -36,6 +36,30 @@ test('fails explicitly instead of dropping sensors when the layout is full', () 
   assert.throws(() => makeSvg(Array.from({ length: 17 }, (_, i) => sensor(`sensor.t${i}`, '20')), { ...config, columns: 1 }), /maximum is 16/);
 });
 
+test('renders LilyGO temperature layouts at panel resolution without dropping sensors', async () => {
+  const display = { ...config, model: 'lilygo-t5-213-b74' };
+  const states = Array.from({ length: 12 }, (_, i) => sensor(`sensor.t${i}`, '20'));
+  const image = await render(states, display);
+  assert.deepEqual(await sharp(image).metadata().then(({ width, height }) => [width, height]), [250, 122]);
+  assert.equal((makeSvg(states, display).match(/id="name-/g) || []).length, 12);
+  assert.throws(() => makeSvg([...states, sensor('sensor.extra', '20')], display), /6 rows/);
+  assert.throws(() => makeSvg(states, { ...display, columns: 3 }), /2 columns/);
+  assert.throws(() => makeSvg(states.slice(0, 7), { ...display, columns: 1 }), /6 rows/);
+});
+
+test('uses LilyGO dimensions for widgets and rejects out-of-bounds positions', async () => {
+  const display = { model: 'lilygo-t5-213-b74', layout: 'widgets', screens: [
+    { widgets: [{ type: 'text', x: 200, y: 120, text: 'Hello' }] }
+  ] };
+  const image = await render([], display);
+  assert.deepEqual(await sharp(image).metadata().then(({ width, height }) => [width, height]), [250, 122]);
+  display.screens[0].widgets[0].x = 251;
+  assert.throws(() => validateWidgets(display), /position/);
+  display.screens[0].widgets[0].x = 0;
+  display.screens[0].widgets[0].y = 123;
+  assert.throws(() => validateWidgets(display), /position/);
+});
+
 test('renders conditional screens and widgets from arbitrary entity states and attributes', async () => {
   const display = { layout: 'widgets', screens: [
     { when: { entity: 'binary_sensor.door', equals: 'on' }, widgets: [

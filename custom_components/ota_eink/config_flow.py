@@ -1,4 +1,4 @@
-"""Config flow for Large E-Ink Displays."""
+"""Config flow for OTA E-Ink Displays."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .const import CONF_DISPLAY_ID, CONF_SERVER_URL, CONF_TOKEN, DOMAIN
 DISPLAY_ID_PATTERN = re.compile(r"^[a-z0-9-]{1,31}$")
 
 
-class LargeEinkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class OtaEinkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up one display."""
 
     VERSION = 1

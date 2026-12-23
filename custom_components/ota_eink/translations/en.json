@@ -5,7 +5,7 @@
         "title": "Add an e-paper display",
         "description": "Set up one display. Add another integration entry for each additional board.",
         "data": {
-          "server_url": "Large E-Ink add-on URL",
+          "server_url": "OTA E-Ink add-on URL",
           "display_id": "Display ID",
           "token": "Display token"
         }

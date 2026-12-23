@@ -1,8 +1,8 @@
-"""Constants for the Large E-Ink integration."""
+"""Constants for the OTA E-Ink integration."""
 
 from homeassistant.const import Platform
 
-DOMAIN = "large_eink"
+DOMAIN = "ota_eink"
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 CONF_SERVER_URL = "server_url"
 CONF_DISPLAY_ID = "display_id"

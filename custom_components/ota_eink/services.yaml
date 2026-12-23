@@ -8,7 +8,7 @@ set_display_content:
       required: true
       selector:
         config_entry:
-          integration: large_eink
+          integration: ota_eink
     title:
       name: Title
       description: Dashboard title.
@@ -77,7 +77,7 @@ queue_firmware:
       required: true
       selector:
         config_entry:
-          integration: large_eink
+          integration: ota_eink
 
 cancel_firmware:
   name: Cancel firmware update
@@ -88,4 +88,4 @@ cancel_firmware:
       required: true
       selector:
         config_entry:
-          integration: large_eink
+          integration: ota_eink

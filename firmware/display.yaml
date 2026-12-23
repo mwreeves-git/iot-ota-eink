@@ -1,6 +1,9 @@
 substitutions:
   device_name: living-room
   server_url: http://192.168.1.10:8090
+  display_token: !secret api_encryption_key
+  battery_measurement_on: 'id(battery_measurement_enable).turn_on();'
+  battery_measurement_off: 'id(battery_measurement_enable).turn_off();'
 
 esphome:
   name: ${device_name}
@@ -126,7 +129,7 @@ image:
     type: BINARY
     update_interval: never
     request_headers:
-      X-Display-Token: !secret api_encryption_key
+      X-Display-Token: ${display_token}
     on_download_finished:
       - lambda: 'id(error_screen_active) = false;'
       - component.update: eink
@@ -173,10 +176,10 @@ script:
                   - logger.log:
                       level: WARN
                       format: "Time has not synchronized; HTTPS certificate validation may fail"
-      - output.turn_on: battery_measurement_enable
+      - lambda: '${battery_measurement_on}'
       - delay: 10ms
       - component.update: battery_voltage
-      - output.turn_off: battery_measurement_enable
+      - lambda: '${battery_measurement_off}'
       - if:
           condition:
             lambda: 'return std::isfinite(id(battery_voltage).state) && id(battery_voltage).state >= 0.0f && id(battery_voltage).state <= 6.0f;'
@@ -185,7 +188,7 @@ script:
                 url: ${server_url}/v1/displays/${device_name}/battery
                 request_headers:
                   Content-Type: application/json
-                  X-Display-Token: !secret api_encryption_key
+                  X-Display-Token: ${display_token}
                 json: |-
                   root["voltage"] = id(battery_voltage).state;
                 on_response:
@@ -233,7 +236,7 @@ script:
           url: ${server_url}/v1/displays/${device_name}/ack
           request_headers:
             Content-Type: application/json
-            X-Display-Token: !secret api_encryption_key
+            X-Display-Token: ${display_token}
           json: |-
             root["version"] = id(pending_version);
           on_response:
@@ -282,7 +285,7 @@ script:
                       url: ${server_url}/v1/displays/${device_name}/firmware/ack
                       request_headers:
                         Content-Type: application/json
-                        X-Display-Token: !secret api_encryption_key
+                        X-Display-Token: ${display_token}
                       json: |-
                         root["version"] = id(firmware_version);
                       on_response:
@@ -313,7 +316,7 @@ script:
                               return std::string("${server_url}/v1/displays/${device_name}/firmware/") + id(firmware_version) + ".bin";
                             md5: !lambda 'return id(firmware_md5);'
                             username: ${device_name}
-                            password: !secret api_encryption_key
+                            password: ${display_token}
                         - deep_sleep.allow: sleep_controller
                         - deep_sleep.enter: sleep_controller
                       else:
@@ -331,7 +334,7 @@ script:
       - http_request.get:
           url: ${server_url}/v1/displays/${device_name}/version
           request_headers:
-            X-Display-Token: !secret api_encryption_key
+            X-Display-Token: ${display_token}
           collect_headers:
             - X-Sleep-Duration-Ms
             - X-Firmware-Version

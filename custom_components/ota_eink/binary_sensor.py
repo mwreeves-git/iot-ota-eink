@@ -40,7 +40,7 @@ class DisplayPendingSensor(CoordinatorEntity[DisplayCoordinator], BinarySensorEn
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.unique_id)},
             name=entry.title,
-            manufacturer="Large E-Ink Displays",
+            manufacturer="OTA E-Ink Displays",
             model="ESPHome e-paper display",
         )
 
@@ -74,7 +74,7 @@ class FirmwarePendingSensor(CoordinatorEntity[DisplayCoordinator], BinarySensorE
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.unique_id)},
             name=entry.title,
-            manufacturer="Large E-Ink Displays",
+            manufacturer="OTA E-Ink Displays",
             model="ESPHome e-paper display",
         )
 

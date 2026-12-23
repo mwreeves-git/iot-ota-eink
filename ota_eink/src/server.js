@@ -6,8 +6,9 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { render } = require('./dashboard');
 const { validateWidgets } = require('./widgets');
+const { displayDimensions } = require('./display-models');
 
-const CONFIG_PATH = process.env.DISPLAYS_CONFIG || '/share/large-eink.json';
+const CONFIG_PATH = process.env.DISPLAYS_CONFIG || '/share/ota_eink.json';
 const HA_URL = process.env.HA_URL || 'http://supervisor/core/api/states';
 const HA_TOKEN = process.env.SUPERVISOR_TOKEN || process.env.HA_TOKEN;
 const PORT = Number(process.env.PORT || 8090);
@@ -28,6 +29,7 @@ function validateDisplay(id, display) {
       ![...display.include, ...display.exclude].every(item => typeof item === 'string' && /^sensor\.[a-z0-9_]+$/.test(item))) {
     throw new Error(`Invalid configuration for display ${id}`);
   }
+  displayDimensions(display);
   if (display.layout === 'widgets') validateWidgets(display);
 }
 
@@ -220,8 +222,8 @@ function basicAuthorized(header, id, token) {
   }
 }
 
-function createServer({ configPath = CONFIG_PATH, firmwareDir = path.join(path.dirname(configPath), 'large-eink-firmware'),
-  batteryDir = path.join(path.dirname(configPath), 'large-eink-battery'),
+function createServer({ configPath = CONFIG_PATH, firmwareDir = path.join(path.dirname(configPath), 'ota_eink_firmware'),
+  batteryDir = path.join(path.dirname(configPath), 'ota_eink_battery'),
   haUrl = HA_URL, haToken = HA_TOKEN, fetchImpl = fetch } = {}) {
   const images = new Map();
   const statuses = new Map();

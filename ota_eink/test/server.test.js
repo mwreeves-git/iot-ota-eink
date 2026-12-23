@@ -7,6 +7,32 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createServer, validateDisplay } = require('../src/server');
+const sharp = require('sharp');
+
+test('serves a LilyGO-sized frame while retaining its model after content updates', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'eink-lilygo-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const configPath = path.join(dir, 'displays.json');
+  const token = 'this-is-a-long-test-token';
+  const display = { token, title: 'Room', layout: 'temperatures', model: 'lilygo-t5-213-b74', include: [], exclude: [] };
+  assert.throws(() => validateDisplay('room', { ...display, model: 'unknown' }), /Unknown display model/);
+  await fs.writeFile(configPath, JSON.stringify({ displays: { room: display } }));
+  const server = createServer({ configPath, haToken: 'test', fetchImpl: async () => ({
+    ok: true, json: async () => []
+  }) });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/v1/displays/room`;
+  const headers = { 'X-Display-Token': token };
+  const version = await (await fetch(`${base}/version`, { headers })).text();
+  const image = Buffer.from(await (await fetch(`${base}/images/${version}.png`, { headers })).arrayBuffer());
+  assert.deepEqual(await sharp(image).metadata().then(({ width, height }) => [width, height]), [250, 122]);
+  assert.equal((await fetch(`${base}/config`, {
+    method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Updated' })
+  })).status, 200);
+  assert.equal(JSON.parse(await fs.readFile(configPath, 'utf8')).displays.room.model, display.model);
+});
 
 test('serves widget screens based on live Home Assistant entity states', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'eink-widgets-'));
@@ -60,6 +86,7 @@ test('persists authenticated battery reports per display and rejects invalid val
   assert.equal((await post('room', 7)).status, 400);
   assert.equal((await post('room', 4.1)).status, 204);
   assert.equal((await post('room', 3.9)).status, 204);
+  assert.equal(JSON.parse(await fs.readFile(path.join(dir, 'ota_eink_battery', 'room.json'), 'utf8')).voltage, 3.9);
   let status = await (await fetch(`${base()}/room/status`, { headers })).json();
   assert.equal(status.battery.voltage, 3.9);
   assert.ok(!Number.isNaN(Date.parse(status.battery.measured_at)));
@@ -315,7 +342,7 @@ test('rejects invalid configured sleep helpers', () => {
 test('queues, serves and acknowledges each display firmware without losing newer updates', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'eink-firmware-test-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  const firmwareDir = path.join(dir, 'firmware');
+  const firmwareDir = path.join(dir, 'ota_eink_firmware');
   await fs.mkdir(firmwareDir);
   const configPath = path.join(dir, 'displays.json');
   const token = 'this+is/a-long-test-token=';
@@ -324,7 +351,7 @@ test('queues, serves and acknowledges each display firmware without losing newer
     room: { token, title: 'Room', layout: 'temperatures', include: [], exclude: [] },
     bedroom: { token: otherToken, title: 'Bedroom', layout: 'temperatures', include: [], exclude: [] }
   } }));
-  const server = createServer({ configPath, firmwareDir, haToken: 'test',
+  const server = createServer({ configPath, haToken: 'test',
     fetchImpl: async () => ({ ok: true, json: async () => [] }) });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -377,7 +404,7 @@ test('queues, serves and acknowledges each display firmware without losing newer
   assert.equal((await ack(newerVersion)).status, 200);
   assert.equal((await (await fetch(`${root}/room/status`, { headers })).json()).firmware_pending, false);
   assert.equal((await queue()).status, 200);
-  const restarted = createServer({ configPath, firmwareDir, haToken: 'test',
+  const restarted = createServer({ configPath, haToken: 'test',
     fetchImpl: async () => ({ ok: true, json: async () => [] }) });
   await new Promise(resolve => restarted.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => restarted.close(resolve)));

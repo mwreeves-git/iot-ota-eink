@@ -1,6 +1,6 @@
 {
-  "domain": "large_eink",
-  "name": "Large E-Ink Displays",
+  "domain": "ota_eink",
+  "name": "OTA E-Ink Displays",
   "codeowners": ["@mwreeves-git"],
   "config_flow": true,
   "documentation": "https://github.com/mwreeves-git/large-eink#set-up-each-display",

@@ -1,0 +1,59 @@
+substitutions:
+  device_name: lilygo
+  server_url: http://192.168.1.10:8090
+  display_token: !secret api_encryption_key
+  battery_measurement_on: ';'
+  battery_measurement_off: ';'
+
+packages:
+  common: !include display.yaml
+
+esphome:
+  on_shutdown:
+    priority: 800
+    then:
+      - switch.turn_off: display_power
+
+esp32:
+  board: esp32dev
+
+spi:
+  clk_pin: GPIO18
+  mosi_pin: GPIO23
+
+output:
+  - id: !remove battery_measurement_enable
+
+switch:
+  - platform: gpio
+    id: display_power
+    pin: GPIO12
+    restore_mode: ALWAYS_ON
+    internal: true
+
+sensor:
+  - id: !extend battery_voltage
+    pin: GPIO35
+
+font:
+  - id: !extend error_font
+    size: 16
+
+display:
+  - id: !extend eink
+    model: 2.13in-ttgo-b74
+    cs_pin: GPIO5
+    dc_pin: GPIO17
+    reset_pin: GPIO16
+    busy_pin:
+      number: GPIO4
+      inverted: false
+    rotation: 90
+    full_update_every: 1
+    lambda: |-
+      if (id(error_screen_active)) {
+        it.print(4, 25, id(error_font), "Network error");
+        it.print(4, 50, id(error_font), "Dashboard not refreshed");
+      } else {
+        it.image(0, 0, id(dashboard_image));
+      }

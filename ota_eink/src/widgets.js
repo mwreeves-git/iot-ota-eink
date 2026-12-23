@@ -1,5 +1,7 @@
 'use strict';
 
+const { displayDimensions } = require('./display-models');
+
 const ENTITY = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const TYPES = new Set(['text', 'entity', 'icon', 'rectangle', 'line']);
 const ICONS = {
@@ -44,6 +46,7 @@ function validateCondition(condition, depth = 0) {
 }
 
 function validateWidgets(config) {
+  const { width, height } = displayDimensions(config);
   if (!Array.isArray(config.screens) || !config.screens.length || config.screens.length > 32) {
     throw new Error('Widget layout requires 1 to 32 screens');
   }
@@ -58,7 +61,7 @@ function validateWidgets(config) {
     for (const widget of screen.widgets) {
       if (!widget || typeof widget !== 'object' || !TYPES.has(widget.type) ||
           !Number.isFinite(widget.x) || !Number.isFinite(widget.y) ||
-          widget.x < 0 || widget.x > 800 || widget.y < 0 || widget.y > 480) {
+          widget.x < 0 || widget.x > width || widget.y < 0 || widget.y > height) {
         throw new Error('Invalid widget type or position');
       }
       if (widget.when !== undefined) validateCondition(widget.when);
@@ -111,6 +114,7 @@ function matches(condition, states) {
 function makeWidgetsSvg(stateList, config) {
   if (!Array.isArray(stateList)) throw new Error('Home Assistant states response is not an array');
   validateWidgets(config);
+  const { width, height } = displayDimensions(config);
   const states = new Map(stateList.map(state => [state.entity_id, state]));
   const screen = config.screens.find(item => matches(item.when, states));
   const widgets = screen.widgets.filter(widget => matches(widget.when, states)).map(widget => {
@@ -131,7 +135,7 @@ function makeWidgetsSvg(stateList, config) {
     }
     return `<line x1="${widget.x}" y1="${widget.y}" x2="${widget.x + widget.width}" y2="${widget.y + widget.height}" stroke="${color}" stroke-width="${widget.stroke_width || 2}"/>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480"><rect width="100%" height="100%" fill="white"/><g font-family="DejaVu Sans, sans-serif">${widgets}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="white"/><g font-family="DejaVu Sans, sans-serif">${widgets}</g></svg>`;
 }
 
 module.exports = { makeWidgetsSvg, validateWidgets };
