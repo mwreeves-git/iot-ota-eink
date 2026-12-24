@@ -1,6 +1,6 @@
 substitutions:
   device_name: lilygo
-  server_url: http://192.168.1.10:8090
+  server_url: http://192.168.68.166:8090
   display_token: !secret api_encryption_key
   battery_measurement_on: ';'
   battery_measurement_off: ';'
