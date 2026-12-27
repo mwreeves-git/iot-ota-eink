@@ -3,3 +3,4 @@ node_modules/
 secrets.yaml
 .esphome/
 .pio/
+ota_eink\displays.json

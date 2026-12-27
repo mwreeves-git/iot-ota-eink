@@ -1,0 +1,30 @@
+{
+  "displays": {
+    "large-screen-green": {
+      "token": "gLfTDlMvCci628aOL9YdRzIClcd7P9NZ",
+      "title": "House temperatures",
+      "layout": "temperatures",
+      "sleep_minutes_entity": "input_number.large_screen_green_display_sleep_minutes",
+      "include": [],
+      "exclude": []
+    },
+    "large-screen-white": {
+      "token": "hJkL9s8DfG7h6JkL9s8DfG7h6JkL9s8D",
+      "title": "Bedroom temperatures",
+      "layout": "temperatures",
+      "columns": 2,
+      "sleep_minutes_entity": "input_number.bedroom_display_sleep_minutes",
+      "include": ["sensor.bedroom_temperature"],
+      "exclude": []
+    },
+    "small-screen-green": {
+      "token": "mN7b6V5c4X3z2A1mN7b6V5c4X3z2A1mN7b6V5c4X3z2A1",
+      "title": "Temperatures",
+      "model": "lilygo-t5-213-b74",
+      "layout": "temperatures",
+      "sleep_minutes_entity": "input_number.small_screen_green_display_sleep_minutes",
+      "include": [],
+      "exclude": []
+    }
+  }
+}

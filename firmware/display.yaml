@@ -1,5 +1,5 @@
 substitutions:
-  device_name: large_eink_green
+  device_name: eink-display
   server_url: http://192.168.68.166:8090
   display_token: !secret api_encryption_key
   battery_measurement_on: 'id(battery_measurement_enable).turn_on();'
@@ -24,6 +24,9 @@ esp32:
   board: esp32-s3-devkitc-1
   framework:
     type: arduino
+
+psram:
+  mode: octal
 
 logger:
 

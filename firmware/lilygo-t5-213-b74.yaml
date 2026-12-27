@@ -17,6 +17,8 @@ esphome:
 esp32:
   board: esp32dev
 
+psram: !remove
+
 spi:
   clk_pin: GPIO18
   mosi_pin: GPIO23
